@@ -34,6 +34,28 @@ export const Profile: React.FC = () => {
     new: false,
     confirm: false,
   });
+  const fetchCurrentUser = async () => {
+    try {
+      const response = await axios.get("http://localhost:4000/current-user", {
+        withCredentials: true,
+      });
+      const data = response.data.data;
+
+      setFormData({
+        name: data.user.name ?? "",
+        email: data.user.email ?? "",
+        phone: data.user.phone ?? "",
+        bio: data.caddy?.bio ?? "",
+        level: data.member?.level ?? "",
+        price: data.caddy?.price ?? "",
+        characterIds: data.caddy?.characterIds ?? [],
+        gender: data.user.gender ?? "",
+        yearOfBirth: data.user.yearOfBirth ?? "",
+      });
+    } catch (error) {
+      console.log(error);
+    }
+  };
 
   useEffect(() => {
     const fetchSpecialties = async () => {
@@ -47,6 +69,7 @@ export const Profile: React.FC = () => {
       }
     };
     fetchSpecialties();
+    fetchCurrentUser();
   }, []);
 
   const handleSave = async () => {
@@ -57,13 +80,14 @@ export const Profile: React.FC = () => {
         withCredentials: true,
       });
       Swal.fire("Success!", "Profile updated successfully!", "success");
+      fetchCurrentUser();
     } catch (error) {
       console.error("Error updating profile:", error);
       Swal.fire("Error", "Failed to update profile", "error");
     } finally {
       setIsSaving(false);
+      setIsEditing(false);
     }
-    setIsEditing(false);
   };
 
   const handlePasswordChange = async () => {

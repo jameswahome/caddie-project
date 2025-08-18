@@ -517,8 +517,10 @@ const loginUser = async (req, res) => {
       caddyId: "",
     };
 
+    let caddy = null;
+    let member = null;
     if (user.role === "member") {
-      const member = await Member.findOne({
+      member = await Member.findOne({
         userId: user.id,
       });
       if (!member) {
@@ -529,7 +531,7 @@ const loginUser = async (req, res) => {
       payload.memberId = member.id;
     }
     if (user.role === "caddie") {
-      const caddy = await Caddie.findOne({
+      caddy = await Caddie.findOne({
         userId: user.id,
       });
       if (!caddy) {
@@ -550,6 +552,8 @@ const loginUser = async (req, res) => {
       data: {
         token,
         user: returnedUser,
+        member,
+        caddy,
       },
     });
   } catch (error) {
@@ -825,6 +829,47 @@ const getCaddy = async (req, res) => {
   }
 };
 
+const currentUser = async (req, res) => {
+  try {
+    const user = await User.findById(req.userId);
+    if (!user) {
+      return res.status(404).json({
+        message: "User not found!",
+      });
+    }
+    let member = null;
+    let caddy = null;
+    if (user.role === "member") {
+      member = await Member.findOne({ userId: user.id });
+      if (!member) {
+        return res.status(404).json({
+          message: "Something went wrong!",
+        });
+      }
+    }
+    if (user.role === "caddie") {
+      caddy = await Caddie.findOne({ userId: user.id });
+      if (!caddy) {
+        return res.status(404).json({
+          message: "Something went wrong!",
+        });
+      }
+    }
+    res.status(200).json({
+      data: {
+        user,
+        member,
+        caddy,
+      },
+    });
+  } catch (err) {
+    console.log(err);
+    res.status(500).json({
+      message: "Something went wrong!",
+    });
+  }
+};
+
 export {
   getUser,
   getUsers,
@@ -837,4 +882,5 @@ export {
   getCaddy,
   getMember,
   updatePassword,
+  currentUser,
 };

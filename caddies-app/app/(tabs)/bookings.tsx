@@ -10,12 +10,14 @@ import {
   Alert,
   Dimensions,
   FlatList,
+  Linking,
   Modal,
   Platform,
   SafeAreaView,
   ScrollView,
   StyleSheet,
   Text,
+  TextInput,
   TouchableOpacity,
   View,
 } from "react-native";
@@ -25,24 +27,24 @@ const bookingUrl = "http://localhost:4000/bookings";
 
 export default function BookingsScreen() {
   const { session } = useSession();
-  const [activeTab, setActiveTab] = useState<"upcoming" | "past">("upcoming");
   const [selectedBooking, setSelectedBooking] = useState<Booking | null>(null);
   const [showDetailsModal, setShowDetailsModal] = useState(false);
+  const [showRatingInterface, setShowRatingInterface] = useState(false);
+  const [rating, setRating] = useState(0);
+  const [review, setReview] = useState("");
   const [bookings, setBookings] = useState<Booking[]>([]);
 
+  const fetchBookings = async () => {
+    try {
+      const response = await axios.get(bookingUrl, {
+        headers: {
+          Authorization: `Bearer ${session?.token}`,
+        },
+      });
+      setBookings(response.data.data);
+    } catch (error) {}
+  };
   useEffect(() => {
-    const fetchBookings = async () => {
-      try {
-        const response = await axios.get(bookingUrl, {
-          headers: {
-            Authorization: `Bearer ${session?.token}`,
-          },
-        });
-        setBookings(response.data.data);
-      } catch (error) {
-        console.error("Error fetching bookings:", error);
-      }
-    };
     fetchBookings();
   }, []);
 
@@ -78,9 +80,66 @@ export default function BookingsScreen() {
         }
       );
       Alert.alert("Success", "Booking cancelled successfully");
+
+      fetchBookings();
+      setShowDetailsModal(false);
+      setSelectedBooking(null);
     } catch (error) {
-      console.error("Error updating booking:", error);
       Alert.alert("Error", "Failed to update booking");
+    }
+  };
+
+  const handleContactCaddy = (booking: Booking) => {
+    const caddyName = booking.caddieId.userId.name;
+    const caddyEmail = booking.caddieId.userId.email;
+    const bookingDate = formatDate(booking.date);
+    const bookingTime = formatTime(booking.time);
+
+    const subject = `Booking Inquiry - ${bookingDate}`;
+    const body = `Hi ${caddyName},\n\nI have a booking with you on ${bookingDate} at ${bookingTime}. I wanted to reach out regarding this booking.\n\nBest regards`;
+
+    const emailUrl = `mailto:${caddyEmail}?subject=${encodeURIComponent(
+      subject
+    )}&body=${encodeURIComponent(body)}`;
+
+    Linking.openURL(emailUrl).catch((error) => {
+      Alert.alert("Error", "Unable to open email client");
+    });
+  };
+
+  const handleRateCaddy = () => {
+    setRating(0);
+    setReview("");
+    setShowRatingInterface(true);
+  };
+
+  const submitRating = async () => {
+    if (rating === 0) {
+      Alert.alert("Error", "Please select a rating");
+      return;
+    }
+
+    try {
+      await axios.put(
+        `${bookingUrl}/rate/${selectedBooking?._id}`,
+        {
+          rating,
+          comment: review.trim(),
+        },
+        {
+          headers: {
+            Authorization: `Bearer ${session?.token}`,
+          },
+        }
+      );
+
+      Alert.alert("Success", "Thank you for your rating!");
+      setShowRatingInterface(false);
+      setRating(0);
+      setReview("");
+      fetchBookings();
+    } catch (error) {
+      Alert.alert("Error", "Failed to submit rating");
     }
   };
 
@@ -149,7 +208,7 @@ export default function BookingsScreen() {
           </View>
         </View>
         <View style={styles.bookingActions}>
-          <Text style={styles.amountText}>${booking.caddieId.price}</Text>
+          <Text style={styles.amountText}>KES{booking.caddieId.price}</Text>
           <Ionicons name="chevron-forward" size={20} color="#666" />
         </View>
       </View>
@@ -169,10 +228,21 @@ export default function BookingsScreen() {
         renderItem={({ item }) => renderBookingCard(item)}
         keyExtractor={(item) => item._id}
         ListEmptyComponent={() => (
-          <View style={styles.emptyContainer}>
-            <ThemedText style={styles.emptyText}>No caddies found.</ThemedText>
+          <View
+            style={{
+              flex: 1,
+              justifyContent: "center",
+              alignItems: "center",
+              height: "100%",
+              marginTop: 250,
+            }}
+          >
+            <ThemedText style={styles.emptyText}>No Bookings Found</ThemedText>
           </View>
         )}
+        contentContainerStyle={styles.listContent}
+        onRefresh={fetchBookings}
+        refreshing={false}
       />
       {/* Booking Details Modal */}
       <Modal
@@ -293,16 +363,168 @@ export default function BookingsScreen() {
                 </View>
               )}
 
-              {/* Cancel Button */}
-              {selectedBooking.status === "pending" ||
-                (selectedBooking.status === "accepted" && (
-                  <TouchableOpacity
-                    style={styles.cancelButton}
-                    onPress={() => handleBookingAction(selectedBooking._id)}
-                  >
-                    <Text style={styles.cancelButtonText}>Cancel Booking</Text>
-                  </TouchableOpacity>
-                ))}
+              {/* Action Buttons */}
+              {selectedBooking.status === "accepted" && (
+                <TouchableOpacity
+                  style={styles.contactButton}
+                  onPress={() => handleContactCaddy(selectedBooking)}
+                >
+                  <Text style={styles.contactButtonText}>Contact Caddy</Text>
+                </TouchableOpacity>
+              )}
+
+              {(selectedBooking.status === "pending" ||
+                selectedBooking.status === "accepted") && (
+                <TouchableOpacity
+                  style={styles.cancelButton}
+                  onPress={() => handleBookingAction(selectedBooking._id)}
+                >
+                  <Text style={styles.cancelButtonText}>Cancel Booking</Text>
+                </TouchableOpacity>
+              )}
+              {/* if booking status is accepted give an option to contact. if the booking is completed give an option to rate the caddy */}
+
+              {selectedBooking.status === "completed" && (
+                <>
+                  {/* showRatingInterface is not true and selectedBooking.reviewId does not exist */}
+                  {!showRatingInterface && !selectedBooking?.reviewId ? (
+                    <TouchableOpacity
+                      style={styles.rateButton}
+                      onPress={handleRateCaddy}
+                    >
+                      <Text style={styles.rateButtonText}>Rate Caddy</Text>
+                    </TouchableOpacity>
+                  ) : selectedBooking?.reviewId ? (
+                    <View style={styles.ratingContainer}>
+                      {/* Star Rating */}
+                      <View style={styles.ratingSection}>
+                        <Text style={styles.ratingLabel}>Your Rating</Text>
+                        <View style={styles.starsContainer}>
+                          {[1, 2, 3, 4, 5].map((star) => (
+                            <TouchableOpacity
+                              key={star}
+                              style={styles.starButton}
+                              disabled={true}
+                            >
+                              <Ionicons
+                                name={
+                                  star <=
+                                  (selectedBooking.reviewId?.rating || 0)
+                                    ? "star"
+                                    : "star-outline"
+                                }
+                                size={32}
+                                color={
+                                  star <=
+                                  (selectedBooking.reviewId?.rating || 0)
+                                    ? "#FFD700"
+                                    : "#DDD"
+                                }
+                              />
+                            </TouchableOpacity>
+                          ))}
+                        </View>
+                        {(selectedBooking.reviewId?.rating || 0) > 0 && (
+                          <Text style={styles.ratingText}>
+                            {selectedBooking.reviewId?.rating === 1 && "Poor"}
+                            {selectedBooking.reviewId?.rating === 2 && "Fair"}
+                            {selectedBooking.reviewId?.rating === 3 && "Good"}
+                            {selectedBooking.reviewId?.rating === 4 &&
+                              "Very Good"}
+                            {selectedBooking.reviewId?.rating === 5 &&
+                              "Excellent"}
+                          </Text>
+                        )}
+                      </View>
+
+                      {/* Review Text Input */}
+                      <View style={styles.reviewSection}>
+                        <Text style={styles.reviewLabel}>
+                          Write a Review (Optional)
+                        </Text>
+                        <TextInput
+                          style={styles.reviewInput}
+                          multiline
+                          numberOfLines={4}
+                          placeholder="Share your experience with other golfers..."
+                          value={selectedBooking?.reviewId?.comment}
+                          editable={false}
+                          maxLength={500}
+                        />
+                        <Text style={styles.characterCount}>
+                          {selectedBooking?.reviewId?.comment?.length}/500
+                        </Text>
+                      </View>
+                    </View>
+                  ) : (
+                    <View style={styles.ratingContainer}>
+                      {/* Star Rating */}
+                      <View style={styles.ratingSection}>
+                        <Text style={styles.ratingLabel}>
+                          How was your experience?
+                        </Text>
+                        <View style={styles.starsContainer}>
+                          {[1, 2, 3, 4, 5].map((star) => (
+                            <TouchableOpacity
+                              key={star}
+                              onPress={() => setRating(star)}
+                              style={styles.starButton}
+                            >
+                              <Ionicons
+                                name={star <= rating ? "star" : "star-outline"}
+                                size={32}
+                                color={star <= rating ? "#FFD700" : "#DDD"}
+                              />
+                            </TouchableOpacity>
+                          ))}
+                        </View>
+                        {rating > 0 && (
+                          <Text style={styles.ratingText}>
+                            {rating === 1 && "Poor"}
+                            {rating === 2 && "Fair"}
+                            {rating === 3 && "Good"}
+                            {rating === 4 && "Very Good"}
+                            {rating === 5 && "Excellent"}
+                          </Text>
+                        )}
+                      </View>
+
+                      {/* Review Text Input */}
+                      <View style={styles.reviewSection}>
+                        <Text style={styles.reviewLabel}>
+                          Write a Review (Optional)
+                        </Text>
+                        <TextInput
+                          style={styles.reviewInput}
+                          multiline
+                          numberOfLines={4}
+                          placeholder="Share your experience with other golfers..."
+                          value={review}
+                          onChangeText={setReview}
+                          maxLength={500}
+                        />
+                        <Text style={styles.characterCount}>
+                          {review.length}/500
+                        </Text>
+                      </View>
+
+                      {/* Submit Button */}
+                      <TouchableOpacity
+                        style={[
+                          styles.submitRatingButton,
+                          rating === 0 && styles.disabledButton,
+                        ]}
+                        onPress={submitRating}
+                        disabled={rating === 0}
+                      >
+                        <Text style={styles.submitRatingButtonText}>
+                          Submit Rating
+                        </Text>
+                      </TouchableOpacity>
+                    </View>
+                  )}
+                </>
+              )}
             </ScrollView>
           </SafeAreaView>
         )}
@@ -325,6 +547,10 @@ const styles = StyleSheet.create({
     fontWeight: "bold",
     color: "#333",
     textAlign: "center",
+  },
+  listContent: {
+    paddingBottom: 50,
+    paddingHorizontal: 16,
   },
   tabContainer: {
     flexDirection: "row",
@@ -365,7 +591,8 @@ const styles = StyleSheet.create({
   bookingCard: {
     backgroundColor: "#ffffff",
     borderRadius: 16,
-    padding: 16,
+    paddingVertical: 20,
+    paddingHorizontal: 16,
     marginBottom: 12,
     elevation: 2,
     shadowColor: "#000",
@@ -385,6 +612,7 @@ const styles = StyleSheet.create({
   },
   bookingInfo: {
     flex: 1,
+    gap: 6,
   },
   caddyName: {
     fontSize: 18,
@@ -419,6 +647,7 @@ const styles = StyleSheet.create({
   },
   bookingActions: {
     alignItems: "flex-end",
+    gap: 6,
   },
   amountText: {
     fontSize: 18,
@@ -511,7 +740,7 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   ratingContainer: {
-    flexDirection: "row",
+    flexDirection: "column",
     alignItems: "center",
     marginBottom: 12,
   },
@@ -555,6 +784,19 @@ const styles = StyleSheet.create({
     lineHeight: 24,
     color: "#555",
   },
+  contactButton: {
+    backgroundColor: "#4CAF50",
+    borderRadius: 12,
+    paddingVertical: 16,
+    alignItems: "center",
+    marginTop: 8,
+    marginBottom: 12,
+  },
+  contactButtonText: {
+    color: "#ffffff",
+    fontSize: 18,
+    fontWeight: "600",
+  },
   cancelButton: {
     backgroundColor: "#f44336",
     borderRadius: 12,
@@ -567,6 +809,91 @@ const styles = StyleSheet.create({
     color: "#ffffff",
     fontSize: 18,
     fontWeight: "600",
+  },
+  rateButton: {
+    backgroundColor: "#4CAF50",
+    borderRadius: 12,
+    paddingVertical: 16,
+    alignItems: "center",
+    marginTop: 8,
+    marginBottom: 20,
+  },
+  rateButtonText: {
+    color: "#ffffff",
+    fontSize: 18,
+    fontWeight: "600",
+  },
+  ratingSection: {
+    backgroundColor: "#ffffff",
+    borderRadius: 16,
+    padding: 20,
+    marginBottom: 20,
+    alignItems: "center",
+  },
+  ratingLabel: {
+    fontSize: 18,
+    fontWeight: "600",
+    color: "#333",
+    marginBottom: 20,
+  },
+  starsContainer: {
+    flexDirection: "row",
+    justifyContent: "center",
+    marginBottom: 16,
+  },
+  starButton: {
+    marginHorizontal: 8,
+    padding: 4,
+  },
+  ratingText: {
+    fontSize: 16,
+    fontWeight: "500",
+    color: "#4CAF50",
+  },
+  reviewSection: {
+    backgroundColor: "#ffffff",
+    borderRadius: 16,
+    padding: 20,
+    marginBottom: 20,
+    width: "100%",
+  },
+  reviewLabel: {
+    fontSize: 16,
+    fontWeight: "600",
+    color: "#333",
+    marginBottom: 12,
+  },
+  reviewInput: {
+    borderWidth: 1,
+    borderColor: "#e0e0e0",
+    borderRadius: 12,
+    padding: 16,
+    fontSize: 16,
+    textAlignVertical: "top",
+    minHeight: 120,
+    backgroundColor: "#f9f9f9",
+  },
+  characterCount: {
+    fontSize: 12,
+    color: "#999",
+    textAlign: "right",
+    marginTop: 8,
+  },
+  submitRatingButton: {
+    backgroundColor: "#4CAF50",
+    borderRadius: 12,
+    paddingVertical: 16,
+    alignItems: "center",
+    marginBottom: 20,
+    paddingHorizontal: 20,
+  },
+  submitRatingButtonText: {
+    color: "#ffffff",
+    fontSize: 18,
+    fontWeight: "600",
+  },
+  disabledButton: {
+    backgroundColor: "#ccc",
   },
   emptyContainer: {
     flex: 1,

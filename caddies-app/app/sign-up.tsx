@@ -14,14 +14,20 @@ import {
   View,
 } from "react-native";
 
+import { LevelType } from "@/types";
+import axios from "axios";
 import { useSession } from "../components/ctx";
 
 export default function SignUp() {
   const { signIn } = useSession();
   const [formData, setFormData] = useState({
-    firstName: "",
-    lastName: "",
+    name: "",
     email: "",
+    phone: "",
+    gender: "",
+    yearOfBirth: "",
+    level: "beginner",
+    role: "member",
     password: "",
     confirmPassword: "",
   });
@@ -30,13 +36,24 @@ export default function SignUp() {
     confirmPassword: false,
   });
   const [isLoading, setIsLoading] = useState(false);
+  const levelTypes: LevelType[] = [
+    "beginner",
+    "High Handicap",
+    "Low Handicap",
+    "Mid Handicap",
+    "Scratch Golfer",
+    "Professional",
+  ];
 
   const handleSignUp = async () => {
     // Validation
     if (
-      !formData.firstName ||
-      !formData.lastName ||
+      !formData.name ||
       !formData.email ||
+      !formData.phone ||
+      !formData.gender ||
+      !formData.yearOfBirth ||
+      !formData.level ||
       !formData.password ||
       !formData.confirmPassword
     ) {
@@ -58,22 +75,22 @@ export default function SignUp() {
       Alert.alert("Error", "Passwords do not match.");
       return;
     }
+    if (formData.phone.length < 10) {
+      Alert.alert("Error", "Phone number must be at least 10 characters long.");
+      return;
+    }
 
     setIsLoading(true);
 
-    // Simulate API call
-    setTimeout(() => {
+    try {
+      await axios.post("http://localhost:4000/users", formData);
+
+      router.replace("/sign-in");
+    } catch (err) {
+      Alert.alert("Error", "An error occurred. Please try again.");
+    } finally {
       setIsLoading(false);
-      Alert.alert("Success", "Account created successfully!", [
-        {
-          text: "OK",
-          onPress: () => {
-            signIn();
-            router.replace("/");
-          },
-        },
-      ]);
-    }, 2000);
+    }
   };
 
   const navigateToSignIn = () => {
@@ -117,49 +134,26 @@ export default function SignUp() {
 
           {/* Form */}
           <View style={styles.form}>
-            <View style={styles.nameRow}>
-              <View style={[styles.inputGroup, styles.nameInput]}>
-                <Text style={styles.inputLabel}>First Name</Text>
-                <View style={styles.inputContainer}>
-                  <Ionicons
-                    name="person-outline"
-                    size={20}
-                    color="#666"
-                    style={styles.inputIcon}
-                  />
-                  <TextInput
-                    style={styles.input}
-                    value={formData.firstName}
-                    onChangeText={(text) =>
-                      setFormData({ ...formData, firstName: text })
-                    }
-                    placeholder="First name"
-                    autoCapitalize="words"
-                    autoCorrect={false}
-                  />
-                </View>
-              </View>
-
-              <View style={[styles.inputGroup, styles.nameInput]}>
-                <Text style={styles.inputLabel}>Last Name</Text>
-                <View style={styles.inputContainer}>
-                  <Ionicons
-                    name="person-outline"
-                    size={20}
-                    color="#666"
-                    style={styles.inputIcon}
-                  />
-                  <TextInput
-                    style={styles.input}
-                    value={formData.lastName}
-                    onChangeText={(text) =>
-                      setFormData({ ...formData, lastName: text })
-                    }
-                    placeholder="Last name"
-                    autoCapitalize="words"
-                    autoCorrect={false}
-                  />
-                </View>
+            {/* Name */}
+            <View style={styles.inputGroup}>
+              <Text style={styles.inputLabel}>Full Name</Text>
+              <View style={styles.inputContainer}>
+                <Ionicons
+                  name="person-outline"
+                  size={20}
+                  color="#666"
+                  style={styles.inputIcon}
+                />
+                <TextInput
+                  style={styles.input}
+                  value={formData.name}
+                  onChangeText={(text) =>
+                    setFormData({ ...formData, name: text })
+                  }
+                  placeholder="Enter your full name"
+                  autoCapitalize="words"
+                  autoCorrect={false}
+                />
               </View>
             </View>
 
@@ -183,6 +177,104 @@ export default function SignUp() {
                   autoCapitalize="none"
                   autoCorrect={false}
                 />
+              </View>
+            </View>
+
+            {/* Phone */}
+            <View style={styles.inputGroup}>
+              <Text style={styles.inputLabel}>Phone Number</Text>
+              <View style={styles.inputContainer}>
+                <Ionicons
+                  name="call-outline"
+                  size={20}
+                  color="#666"
+                  style={styles.inputIcon}
+                />
+                <TextInput
+                  style={styles.input}
+                  value={formData.phone}
+                  onChangeText={(text) =>
+                    setFormData({ ...formData, phone: text })
+                  }
+                  placeholder="Enter your phone number"
+                  keyboardType="phone-pad"
+                  autoCapitalize="none"
+                />
+              </View>
+            </View>
+
+            {/* Gender */}
+            <View style={styles.inputGroup}>
+              <Text style={styles.inputLabel}>Gender</Text>
+              <View style={styles.pickerContainer}>
+                {["male", "female", "other"].map((option) => (
+                  <TouchableOpacity
+                    key={option}
+                    style={[
+                      styles.optionButton,
+                      formData.gender === option && styles.selectedOption,
+                    ]}
+                    onPress={() => setFormData({ ...formData, gender: option })}
+                  >
+                    <Text
+                      style={[
+                        styles.optionText,
+                        formData.gender === option && styles.selectedOptionText,
+                      ]}
+                    >
+                      {option.charAt(0).toUpperCase() + option.slice(1)}
+                    </Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+            </View>
+
+            {/* Year of Birth */}
+            <View style={styles.inputGroup}>
+              <Text style={styles.inputLabel}>Year of Birth</Text>
+              <View style={styles.inputContainer}>
+                <Ionicons
+                  name="calendar-outline"
+                  size={20}
+                  color="#666"
+                  style={styles.inputIcon}
+                />
+                <TextInput
+                  style={styles.input}
+                  value={formData.yearOfBirth}
+                  onChangeText={(text) =>
+                    setFormData({ ...formData, yearOfBirth: text })
+                  }
+                  placeholder="Enter birth year (e.g., 1990)"
+                  keyboardType="numeric"
+                  maxLength={4}
+                />
+              </View>
+            </View>
+
+            {/* Level */}
+            <View style={styles.inputGroup}>
+              <Text style={styles.inputLabel}>Golf Level</Text>
+              <View style={styles.pickerContainer}>
+                {levelTypes.map((level) => (
+                  <TouchableOpacity
+                    key={level}
+                    style={[
+                      styles.optionButton,
+                      formData.level === level && styles.selectedOption,
+                    ]}
+                    onPress={() => setFormData({ ...formData, level: level })}
+                  >
+                    <Text
+                      style={[
+                        styles.optionText,
+                        formData.level === level && styles.selectedOptionText,
+                      ]}
+                    >
+                      {level}
+                    </Text>
+                  </TouchableOpacity>
+                ))}
               </View>
             </View>
 
@@ -440,8 +532,35 @@ const styles = StyleSheet.create({
     color: "#666",
   },
   signInLink: {
-    fontSize: 14,
+    fontSize: 16,
     color: "#4CAF50",
+    fontWeight: "600",
+  },
+  pickerContainer: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 8,
+    marginTop: 8,
+  },
+  optionButton: {
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: "#e0e0e0",
+    backgroundColor: "#f8f9fa",
+  },
+  selectedOption: {
+    backgroundColor: "#4CAF50",
+    borderColor: "#4CAF50",
+  },
+  optionText: {
+    fontSize: 14,
+    color: "#666",
+    fontWeight: "500",
+  },
+  selectedOptionText: {
+    color: "#ffffff",
     fontWeight: "600",
   },
 });

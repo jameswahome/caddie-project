@@ -9,7 +9,7 @@ import { CaddieInterface } from "@/types";
 import { Ionicons } from "@expo/vector-icons";
 import axios from "axios";
 import { router } from "expo-router";
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import {
   FlatList,
   Pressable,
@@ -22,42 +22,49 @@ import {
 const caddiesUrl = "http://localhost:4000/caddies";
 
 // Separate search component to prevent re-renders
-const SearchBar = React.memo(({ 
-  searchTerm, 
-  onSearchChange, 
-  filters, 
-  onFiltersChange 
-}: {
-  searchTerm: string;
-  onSearchChange: (text: string) => void;
-  filters: FilterOptions;
-  onFiltersChange: (filters: FilterOptions) => void;
-}) => (
-  <View style={styles.searchContainer}>
-    <View style={styles.searchInputContainer}>
-      <Ionicons name="search" size={20} color="#666" style={styles.searchIcon} />
-      <TextInput
-        placeholder="Search caddies..."
-        value={searchTerm}
-        onChangeText={onSearchChange}
-        style={styles.searchInput}
-        placeholderTextColor="#999"
+const SearchBar = React.memo(
+  ({
+    searchTerm,
+    onSearchChange,
+    filters,
+    onFiltersChange,
+  }: {
+    searchTerm: string;
+    onSearchChange: (text: string) => void;
+    filters: FilterOptions;
+    onFiltersChange: (filters: FilterOptions) => void;
+  }) => (
+    <View style={styles.searchContainer}>
+      <View style={styles.searchInputContainer}>
+        <Ionicons
+          name="search"
+          size={20}
+          color="#666"
+          style={styles.searchIcon}
+        />
+        <TextInput
+          placeholder="Search caddies..."
+          value={searchTerm}
+          onChangeText={onSearchChange}
+          style={styles.searchInput}
+          placeholderTextColor="#999"
+        />
+        {searchTerm.length > 0 && (
+          <TouchableOpacity
+            onPress={() => onSearchChange("")}
+            style={styles.clearButton}
+          >
+            <Ionicons name="close-circle" size={20} color="#666" />
+          </TouchableOpacity>
+        )}
+      </View>
+      <CaddyFilters
+        currentFilters={filters}
+        onFiltersChange={onFiltersChange}
       />
-      {searchTerm.length > 0 && (
-        <TouchableOpacity
-          onPress={() => onSearchChange("")}
-          style={styles.clearButton}
-        >
-          <Ionicons name="close-circle" size={20} color="#666" />
-        </TouchableOpacity>
-      )}
     </View>
-    <CaddyFilters
-      currentFilters={filters}
-      onFiltersChange={onFiltersChange}
-    />
-  </View>
-));
+  )
+);
 
 export default function TabTwoScreen() {
   const { session } = useSession();
@@ -79,9 +86,7 @@ export default function TabTwoScreen() {
           },
         });
         setCaddies(response.data.data);
-      } catch (error) {
-        console.error("Error fetching caddies:", error);
-      }
+      } catch (error) {}
     };
     fetchCaddies();
   }, []);
@@ -100,9 +105,7 @@ export default function TabTwoScreen() {
           },
         });
         setCaddies(response.data.data);
-      } catch (error) {
-        console.error("Error fetching caddies:", error);
-      }
+      } catch (error) {}
     }, 500),
     []
   );

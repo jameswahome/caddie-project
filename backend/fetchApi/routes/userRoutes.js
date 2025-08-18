@@ -12,6 +12,7 @@ import {
   getCaddies,
   getCaddy,
   updatePassword,
+  currentUser,
 } from "../controller/userController.js";
 import { isAuth } from "../../middleware/isAuth.js";
 
@@ -28,4 +29,5 @@ router.get("/members/:id", isAuth, getMember);
 router.get("/caddies", isAuth, getCaddies);
 router.get("/caddies/:id", isAuth, getCaddy);
 router.post("/users/update/password", isAuth, updatePassword);
+router.get("/current-user", isAuth, currentUser);
 export default router;

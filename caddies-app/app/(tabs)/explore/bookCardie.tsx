@@ -109,15 +109,18 @@ export default function BookCardie() {
     }
 
     try {
+      const dateOnly = selectedDate.toISOString().split("T")[0];
       const bookingPayload = {
         caddieId: caddy._id,
-        date: selectedDate,
+        date: dateOnly,
         time: selectedTime,
         notes: "",
       };
 
       await axios.post("http://localhost:4000/bookings", bookingPayload, {
-        withCredentials: true,
+        headers: {
+          Authorization: `Bearer ${session?.token}`,
+        },
       });
 
       Alert.alert(

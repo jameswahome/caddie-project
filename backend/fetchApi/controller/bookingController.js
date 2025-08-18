@@ -106,6 +106,12 @@ const getBookings = async (req, res) => {
           path: "userId",
           select: "-password",
         },
+      })
+      .populate({
+        path: "reviewId",
+      })
+      .sort({
+        createdAt: -1,
       });
     res.status(200).json({
       data: bookings,
@@ -392,13 +398,18 @@ const rateBooking = async (req, res) => {
     });
     await booking.save();
     //get all reviews for a caddie
-    const reviews = await Rating.find({ caddieId: booking.caddieId });
+    const [reviews, caddie] = await Promise.all([
+      Rating.find({ caddieId: booking.caddieId }),
+      Caddie.findById(booking.caddieId),
+    ]);
     const totalRating = reviews.reduce((acc, review) => acc + review.rating, 0);
     const averageRating = totalRating / reviews.length;
-    await Caddie.updateOne({
-      _id: booking.caddieId,
-      rating: averageRating,
-    });
+    if (caddie) {
+      await caddie.updateOne({
+        rating: averageRating,
+      });
+      await caddie.save();
+    }
 
     res.status(201).json({
       data: review,

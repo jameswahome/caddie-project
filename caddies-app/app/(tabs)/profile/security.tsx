@@ -57,7 +57,7 @@ export default function SecurityScreen() {
 
     // In a real app, this would make an API call to update the password
     try {
-      await axios.put(
+      await axios.post(
         `${baseUrl}/users/update/password`,
         {
           currentPassword: passwords.currentPassword,
@@ -242,7 +242,7 @@ export default function SecurityScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: "#f5f5f5",
+    // backgroundColor: "#f5f5f5",
   },
   header: {
     flexDirection: "row",
@@ -251,7 +251,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     paddingTop: Platform.OS === "ios" ? 10 : 20,
     paddingBottom: 15,
-    backgroundColor: "#ffffff",
+    // backgroundColor: "#ffffff",
     borderBottomWidth: 1,
     borderBottomColor: "#e0e0e0",
   },

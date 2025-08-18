@@ -84,7 +84,7 @@ export interface Booking {
   status: BookingStatus;
   notes?: string;
   rating?: number;
-  review?: ReviewInterface;
+  reviewId?: ReviewInterface;
   createdAt: string;
   updatedAt: string;
 }

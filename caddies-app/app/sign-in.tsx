@@ -45,12 +45,12 @@ export default function SignIn() {
         formData
       );
 
-      const { user, token } = response.data.data;
+      const { user, token, member } = response.data.data;
       if (user.role !== "member") {
         Alert.alert("Error", "You are not authorized to sign in.");
         return;
       }
-      signIn(user, token);
+      signIn(user, token, member);
       router.replace("/");
     } catch (error) {
       console.log(error);
@@ -142,12 +142,12 @@ export default function SignIn() {
               </View>
             </View>
 
-            <TouchableOpacity
+            {/* <TouchableOpacity
               style={styles.forgotPassword}
               onPress={() => router.push("/forgot-password")}
             >
               <Text style={styles.forgotPasswordText}>Forgot Password?</Text>
-            </TouchableOpacity>
+            </TouchableOpacity> */}
 
             <TouchableOpacity
               style={[

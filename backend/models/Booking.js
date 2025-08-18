@@ -57,7 +57,7 @@ const bookingSchema = new mongoose.Schema(
     },
     reviewId: {
       type: mongoose.Schema.Types.ObjectId,
-      ref: "Review",
+      ref: "Rating",
       required: false,
     },
   },
